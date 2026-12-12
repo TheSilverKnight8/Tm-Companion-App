@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "playwright test",
-    "cards": "node scripts/export-cards.mjs"
+    "data": "node scripts/export-data.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "5.3.0",

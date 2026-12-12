@@ -23,12 +23,12 @@ npm run dev
 
 Checks: `npm run typecheck`, `npm run build`, `npm test` (Playwright).
 
-## Card data
+## Card and game data
 
-The card data in `src/data/cards.json` is copied from [terraforming-mars](https://github.com/terraforming-mars/terraforming-mars) (GPL-3.0) by `scripts/export-cards.ts`, at the commit recorded in the file. To update it, clone that repository, run `npm ci --ignore-scripts` in the clone, then here:
+The card data in `src/data/cards.json` and the board, milestone, award, colony and Turmoil data in `src/data/game.json` are copied from [terraforming-mars](https://github.com/terraforming-mars/terraforming-mars) (GPL-3.0) by `scripts/export-data.ts`, at the commit recorded in both files. To update it, clone that repository, run `npm ci --ignore-scripts` in the clone, then here:
 
 ```bash
-npm run cards -- ../terraforming-mars
+npm run data -- ../terraforming-mars
 ```
 
 ## Licence

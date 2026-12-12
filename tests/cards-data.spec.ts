@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
-// Checks the card file written by scripts/export-cards.ts against the spec's scope.
+// Checks the card file written by scripts/export-data.ts against the spec's scope.
 const file = JSON.parse(readFileSync(new URL('../src/data/cards.json', import.meta.url), 'utf8'));
 const cards: { name: string; module: string; type: string; render?: unknown; description?: string; vp?: unknown }[] = file.cards;
 const library = cards.filter((c) => c.type !== 'standard_project' && c.type !== 'standard_action');
