@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { noOverflow } from './helpers';
 
 for (const path of ['/', '/setup', '/cards', '/cards?card=Pristar', '/about']) {
   test(`${path} fits a phone held sideways, without errors`, async ({ page }) => {
@@ -14,13 +15,16 @@ for (const path of ['/', '/setup', '/cards', '/cards?card=Pristar', '/about']) {
   });
 }
 
-test('the screens still to come say which stage brings them', async ({ page }) => {
+test('the rail holds the spec\'s screens', async ({ page }) => {
   await page.goto('/cards');
   const nav = page.getByRole('navigation', { name: 'Screens' });
-  await expect(nav).toContainText('Resources');
-  await expect(nav).toContainText('Stage 2');
-  await expect(nav).toContainText('Board');
-  await expect(nav).toContainText('Stage 3');
+  for (const name of ['Setup', 'Resources', 'Board', 'Cards']) await expect(nav.getByRole('link', { name })).toBeVisible();
+});
+
+test('the game screens point to Setup when no game is in progress', async ({ page }) => {
+  await page.goto('/resources');
+  await expect(page.getByText('No game in progress')).toBeVisible();
+  await noOverflow(page);
 });
 
 test('the About screen links the source and credits the card data', async ({ page }) => {

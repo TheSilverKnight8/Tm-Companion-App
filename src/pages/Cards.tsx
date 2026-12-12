@@ -7,21 +7,46 @@ import { CardView } from '../cards/CardView';
 import { isLibraryCard, searchCards, useCards } from '../cards/data';
 import { MODULE_NAMES, TYPE_COLORS, TYPE_NAMES } from '../cards/names';
 import { RESOURCES, Square } from '../cards/symbols';
+import type { CardData } from '../cards/types';
+import { loadGame, useGame } from '../game/store';
+import { colorHex } from '../play/uiState';
 
-// The Cards screen. In Stage 1 it holds the card library: every in-scope card, searched by
-// name, with the chosen card shown in full beside the list. Hands and played cards join
-// this screen in later stages (docs/decisions.md).
+// The Cards screen: the card library (every in-scope card, searched by name), and during a
+// game your hand and the cards each player has in play. The chosen card is shown in full
+// beside the list.
+
+type Tab = 'library' | 'hand' | 'play';
 
 export default function Cards() {
   const file = useCards();
+  useEffect(() => {
+    if (file) loadGame(file.cards);
+  }, [file]);
+  const game = useGame();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
   const deferred = useDeferredValue(query);
   const selectedName = params.get('card');
+  const tab: Tab = game && (params.get('tab') === 'hand' || params.get('tab') === 'play') ? (params.get('tab') as Tab) : 'library';
+  const s = game?.state;
+  const owner = Math.min(Number(params.get('player') ?? s?.config.me ?? 0) || 0, (s?.players.length ?? 1) - 1);
 
   const library = useMemo(() => (file ? file.cards.filter(isLibraryCard) : []), [file]);
-  const results = useMemo(() => searchCards(library, deferred), [library, deferred]);
+  const byName = useMemo(() => new Map(library.map((c) => [c.name, c])), [library]);
+  const listed = useMemo(() => {
+    if (!s || tab === 'library') return library;
+    const names = tab === 'hand' ? s.players[s.config.me].hand : [...s.players[owner].tableau, ...s.players[owner].events];
+    return names.map((n) => byName.get(n)).filter((c): c is CardData => !!c);
+  }, [s, tab, owner, library, byName]);
+  const results = useMemo(() => (tab === 'library' ? searchCards(listed, deferred) : listed), [listed, deferred, tab]);
   const selected = selectedName ? library.find((c) => c.name === selectedName) : undefined;
+  const setTab = (next: Tab, player?: number) => {
+    const q = new URLSearchParams(params);
+    if (next === 'library') q.delete('tab');
+    else q.set('tab', next);
+    if (player !== undefined) q.set('player', String(player));
+    setParams(q, { replace: true });
+  };
 
   // A card opened from a link (or after a reload) is scrolled into view in the list.
   const listRef = useRef<HTMLUListElement>(null);
@@ -40,34 +65,69 @@ export default function Cards() {
   };
 
   return (
-    <AppLayout title="Card library">
+    <AppLayout title={tab === 'library' ? 'Card library' : tab === 'hand' ? 'Your hand' : 'Cards in play'}>
       <div className="flex h-full">
         {/* On a narrow screen the list and the card take turns; side by side otherwise. */}
         <section className={cx('flex min-w-0 flex-col border-line sm:flex sm:w-[42%] sm:max-w-sm sm:border-r', selected ? 'hidden' : 'flex w-full')} aria-label="Card list">
-          <div className="shrink-0 p-2">
-            <label className="relative block">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by name"
-                aria-label="Search cards by name"
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck={false}
-                className="h-10 w-full select-text rounded-xl border border-line bg-raised pl-8 pr-9 text-[0.9375rem] outline-none placeholder:text-muted/70 focus:border-navy focus:bg-surface [&::-webkit-search-cancel-button]:hidden"
-              />
-              {query && (
-                <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-muted hover:bg-raised">
-                  <X className="size-4" />
+          {game && s && (
+            <div className="flex shrink-0 gap-1 px-2 pt-2" role="tablist" aria-label="Card lists">
+              {(
+                [
+                  ['library', 'Library'],
+                  ['hand', `Hand (${s.players[s.config.me].hand.length})`],
+                  ['play', 'In play'],
+                ] as [Tab, string][]
+              ).map(([id, label]) => (
+                <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={cx('rounded-lg px-2 py-1 font-display text-[0.75rem] uppercase tracking-[0.05em]', tab === id ? 'bg-navy text-on-accent' : 'hover:bg-raised')}>
+                  {label}
                 </button>
-              )}
-            </label>
-            <p className="mt-1 px-1 text-[0.6875rem] text-muted" data-testid="result-count">
-              {!file ? 'Loading cards…' : deferred.trim() ? `${results.length} of ${library.length} cards` : `${library.length} cards`}
+              ))}
+            </div>
+          )}
+          {tab === 'play' && s && (
+            <div className="flex shrink-0 flex-wrap gap-1 px-2 pt-1.5" role="radiogroup" aria-label="Player">
+              {s.players.map((x, i) => (
+                <button key={i} type="button" role="radio" aria-checked={i === owner} onClick={() => setTab('play', i)} className={cx('flex h-7 items-center gap-1 rounded-lg border px-1.5 text-xs', i === owner ? 'border-navy bg-navy text-on-accent' : 'border-line bg-surface')}>
+                  <span className="size-2.5 rounded-full" style={{ background: colorHex(x.color) }} />
+                  {x.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {tab === 'library' ? (
+            <div className="shrink-0 p-2">
+              <label className="relative block">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search by name"
+                  aria-label="Search cards by name"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  className="h-10 w-full select-text rounded-xl border border-line bg-raised pl-8 pr-9 text-[0.9375rem] outline-none placeholder:text-muted/70 focus:border-navy focus:bg-surface [&::-webkit-search-cancel-button]:hidden"
+                />
+                {query && (
+                  <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-muted hover:bg-raised">
+                    <X className="size-4" />
+                  </button>
+                )}
+              </label>
+              <p className="mt-1 px-1 text-[0.6875rem] text-muted" data-testid="result-count">
+                {!file ? 'Loading cards…' : deferred.trim() ? `${results.length} of ${library.length} cards` : `${library.length} cards`}
+              </p>
+            </div>
+          ) : (
+            <p className="shrink-0 px-3 py-1 text-[0.6875rem] text-muted">
+              {tab === 'hand'
+                ? results.length
+                  ? `${results.length} cards named in your hand`
+                  : 'No cards named yet. Name them when choosing a corporation, in research, and when drawing.'
+                : `${results.length} cards played by ${s?.players[owner].name}`}
             </p>
-          </div>
+          )}
           <ul ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-2">
             {results.map((c) => (
               <li key={c.name}>
@@ -82,9 +142,11 @@ export default function Cards() {
                     <span className="block truncate text-sm font-medium leading-tight">{c.name}</span>
                     <span className={cx('block truncate text-[0.6875rem] leading-tight', c.name === selectedName ? 'text-cream/75' : 'text-muted')}>
                       {TYPE_NAMES[c.type]} · {MODULE_NAMES[c.module]}
+                      {tab === 'play' && s && c.resource && ` · ${s.players[owner].cardRes[c.name] ?? 0} ${c.resource.toLowerCase()}`}
+                      {tab === 'play' && s?.players[owner].used.includes(c.name) && ' · used'}
                     </span>
                   </span>
-                  {c.cost !== undefined && (c.type === 'automated' || c.type === 'active' || c.type === 'event') && <Square look={RESOURCES.megacredits}>{c.cost}</Square>}
+                  {tab !== 'play' && c.cost !== undefined && (c.type === 'automated' || c.type === 'active' || c.type === 'event') && <Square look={RESOURCES.megacredits}>{c.cost}</Square>}
                 </button>
               </li>
             ))}
@@ -101,7 +163,7 @@ export default function Cards() {
               <CardView key={selected.name} card={selected} className="animate-fade" />
             </div>
           ) : (
-            <div className="grid h-full place-items-center px-6 text-center text-sm text-muted">Search by name, then tap a card to see it in full.</div>
+            <div className="grid h-full place-items-center px-6 text-center text-sm text-muted">{tab === 'library' ? 'Search by name, then tap a card to see it in full.' : 'Tap a card to see it in full.'}</div>
           )}
         </section>
       </div>

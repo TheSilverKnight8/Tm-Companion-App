@@ -4,7 +4,7 @@ import { Hexagon, Layers, SlidersHorizontal, Wallet } from 'lucide-react';
 import { AppMark } from '../graphics/AppMark';
 import { CroswellLogo, CroswellMark } from '../graphics/Logo';
 import { APP_NAME } from '../config';
-import { cx, StageTag } from './ui';
+import { cx } from './ui';
 
 // Two frames, following the Portal:
 //  - HomeLayout for Home: header, stripes at the top, and the full Croswell Industries logo
@@ -37,14 +37,14 @@ export function HomeLayout({ children }: { children: ReactNode }) {
   );
 }
 
-type RailItem = { to: string; label: string; icon: typeof Layers; stage?: number };
+type RailItem = { to: string; label: string; icon: typeof Layers };
 
-// Screens not built yet show which stage brings them.
+// The spec's screens: resources, the board and cards, plus Setup.
 const RAIL: RailItem[] = [
   { to: '/setup', label: 'Setup', icon: SlidersHorizontal },
+  { to: '/resources', label: 'Resources', icon: Wallet },
+  { to: '/board', label: 'Board', icon: Hexagon },
   { to: '/cards', label: 'Cards', icon: Layers },
-  { to: '/resources', label: 'Resources', icon: Wallet, stage: 2 },
-  { to: '/board', label: 'Board', icon: Hexagon, stage: 3 },
 ];
 
 export function AppLayout({ title, actions, children, className }: { title: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
@@ -55,26 +55,16 @@ export function AppLayout({ title, actions, children, className }: { title: Reac
           <Link to="/" aria-label="Home" className="mx-auto mb-1 rounded-lg p-1 transition hover:bg-raised">
             <AppMark size={30} />
           </Link>
-          {RAIL.map((item) =>
-            item.stage ? (
-              <span key={item.to} aria-disabled className="mx-1 flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-muted/70">
-                <item.icon className="size-5" aria-hidden />
-                <span className="font-display text-[0.6875rem] uppercase tracking-[0.05em]">{item.label}</span>
-                <StageTag stage={item.stage} className="px-1 py-px text-[0.5625rem]" />
-              </span>
-            ) : (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  cx('mx-1 flex flex-col items-center gap-0.5 rounded-xl px-1 py-2 transition', isActive ? 'bg-navy text-on-accent' : 'text-ink hover:bg-raised')
-                }
-              >
-                <item.icon className="size-5" aria-hidden />
-                <span className="font-display text-[0.6875rem] uppercase tracking-[0.05em]">{item.label}</span>
-              </NavLink>
-            ),
-          )}
+          {RAIL.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={({ isActive }) => cx('mx-1 flex flex-col items-center gap-0.5 rounded-xl px-1 py-2 transition', isActive ? 'bg-navy text-on-accent' : 'text-ink hover:bg-raised')}
+            >
+              <item.icon className="size-5" aria-hidden />
+              <span className="font-display text-[0.6875rem] uppercase tracking-[0.05em]">{item.label}</span>
+            </NavLink>
+          ))}
         </nav>
         <div className="flex min-w-0 flex-1 flex-col pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]">
           <header className="flex h-11 shrink-0 items-center gap-3 border-b border-line px-3">

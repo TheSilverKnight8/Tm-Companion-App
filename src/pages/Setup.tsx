@@ -1,14 +1,56 @@
-import { ArrowUp, Plus, X } from 'lucide-react';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { ArrowUp, Play, Plus, X } from 'lucide-react';
 import { AppLayout } from '../components/Layout';
-import { Button, cx, StageTag, Toggle } from '../components/ui';
+import { Button, cx, Toggle } from '../components/ui';
+import { useCards } from '../cards/data';
+import { COLONIES } from '../game/data';
+import { hasSavedGame, startGame } from '../game/store';
+import type { GameConfig } from '../game/types';
+import { Sheet } from '../play/Sheet';
 import { COLORS, MAPS, MAX_PLAYERS, MODULES, newPlayerId, useSetup, type Player, type Setup as SetupData } from '../setup/setup';
 
 // One screen for the whole setup, every choice a single tap (SPEC: fast toggling of setup).
 // Players on the left in seating order; expansions, the variant and the map on the right.
 
+/** Colony tiles in play: players + 2, one more with one or two players (the source repository's ColonyDealer). */
+export const colonyTileCount = (players: number) => players + 2 + (players <= 2 ? 1 : 0);
+
+function toConfig(s: SetupData, colonies: string[]): GameConfig {
+  return {
+    players: s.players.map((p, i) => ({ name: p.name.trim() || `Player ${i + 1}`, color: p.color })),
+    me: Math.max(0, s.players.findIndex((p) => p.id === s.me)),
+    first: Math.max(0, s.players.findIndex((p) => p.id === s.firstPlayer)),
+    map: s.map,
+    modules: { ...s.modules },
+    draft: s.variants.draft,
+    colonies,
+  };
+}
+
 export default function Setup() {
   const [setup, update] = useSetup();
   const solo = setup.players.length === 1;
+  const file = useCards();
+  const navigate = useNavigate();
+  const [step, setStep] = useState<null | 'replace' | 'colonies'>(null);
+  const [colonies, setColonies] = useState<string[]>([]);
+  const need = colonyTileCount(setup.players.length);
+
+  const begin = (chosen: string[]) => {
+    if (!file) return;
+    startGame(toConfig(setup, chosen), file.cards);
+    setStep(null);
+    navigate('/resources');
+  };
+  const next = (from: 'start' | 'replace') => {
+    if (from === 'start' && hasSavedGame()) return setStep('replace');
+    if (setup.modules.colonies) {
+      setColonies([]);
+      return setStep('colonies');
+    }
+    begin([]);
+  };
 
   const setPlayer = (id: string, change: Partial<Player>) => update((s) => ({ ...s, players: s.players.map((p) => (p.id === id ? { ...p, ...change } : p)) }));
 
@@ -48,8 +90,8 @@ export default function Setup() {
     <AppLayout
       title="Setup"
       actions={
-        <Button variant="primary" size="sm" disabled title="Tracking a game comes in Stage 2">
-          Start game <StageTag stage={2} className="ml-1 border-cream/40 bg-cream/20 text-cream" />
+        <Button variant="primary" size="sm" press disabled={!file} onClick={() => next('start')}>
+          <Play className="size-4" /> Start game
         </Button>
       }
     >
@@ -143,6 +185,49 @@ export default function Setup() {
           </div>
         </section>
       </div>
+      {step === 'replace' && (
+        <Sheet label="Replace the game in progress" title="Start a new game?" onClose={() => setStep(null)}>
+          <p className="mb-3 text-sm">A game is in progress on this phone. Starting a new one deletes it, with its history.</p>
+          <div className="flex gap-2">
+            <Button variant="primary" onClick={() => next('replace')}>
+              Delete it and start
+            </Button>
+            <Button onClick={() => navigate('/resources')}>Back to the game</Button>
+          </div>
+        </Sheet>
+      )}
+      {step === 'colonies' && (
+        <Sheet
+          label="Colony tiles"
+          title={`Colony tiles in play (${colonies.length}/${need})`}
+          subtitle={`${setup.players.length} player${solo ? '' : 's'}: ${need} tiles. Tap the ones on the table.`}
+          onClose={() => setStep(null)}
+          actions={
+            <Button variant="primary" size="sm" disabled={colonies.length !== need} onClick={() => begin(colonies)}>
+              Start
+            </Button>
+          }
+        >
+          <div className="grid grid-cols-3 gap-1">
+            {COLONIES.map((c) => {
+              const missing = c.needs && !setup.modules[c.needs as keyof SetupData['modules']];
+              const on = colonies.includes(c.name);
+              return (
+                <Toggle
+                  key={c.name}
+                  on={on}
+                  disabled={!!missing || (!on && colonies.length >= need)}
+                  onChange={(v) => setColonies(v ? [...colonies, c.name] : colonies.filter((n) => n !== c.name))}
+                  className="min-h-10 px-2.5 text-[0.8125rem]"
+                >
+                  {c.name}
+                  {missing && <span className="block text-[0.625rem] opacity-70">needs {MODULES.find((m) => m.id === c.needs)?.name ?? c.needs}</span>}
+                </Toggle>
+              );
+            })}
+          </div>
+        </Sheet>
+      )}
     </AppLayout>
   );
 }

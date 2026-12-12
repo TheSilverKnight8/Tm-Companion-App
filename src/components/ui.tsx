@@ -62,15 +62,6 @@ export function Chip({ children, tone = 'neutral', className, title }: { childre
   );
 }
 
-/** "Stage N" tag on things that are not built yet. The tags go away as the stages land. */
-export function StageTag({ stage, className }: { stage: number; className?: string }) {
-  return (
-    <Chip tone="navy" className={cx('px-1.5 font-display text-[0.625rem] tracking-[0.06em] uppercase', className)}>
-      Stage {stage}
-    </Chip>
-  );
-}
-
 const inputBase =
   'w-full rounded-xl border border-line bg-raised px-3 text-[0.9375rem] text-ink placeholder:text-muted/70 outline-none transition focus:border-navy focus:bg-surface focus:ring-3 focus:ring-navy/15';
 
