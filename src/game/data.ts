@@ -111,17 +111,40 @@ export function allCards() {
   return all;
 }
 
+// A second copy of a card in one player's play area (a table with two copies of a promo, say)
+// is kept as "Name#2", so its resources and its action are its own.
+
+/** The card's name without the copy number. */
+export function baseName(key: string) {
+  return key.replace(/#\d+$/, '');
+}
+
+/** Which copy a key is: 1 for the card's plain name. */
+export function copyNumber(key: string) {
+  return Number(/#(\d+)$/.exec(key)?.[1] ?? 1);
+}
+
+/** The key for one more copy of `name` among the cards already in play. */
+export function newCopyKey(inPlay: string[], name: string) {
+  if (!inPlay.includes(name)) return name;
+  let k = 2;
+  while (inPlay.includes(`${name}#${k}`)) k++;
+  return `${name}#${k}`;
+}
+
 export function card(name: string): CardData {
-  const c = byName.get(name);
+  const c = byName.get(baseName(name));
   if (!c) throw new Error(`Unknown card: ${name}`);
   return c;
 }
 
 export function maybeCard(name: string): CardData | undefined {
-  return byName.get(name);
+  return byName.get(baseName(name));
 }
 
-/** Names as printed: the repository adds ":promo" or ":SP" to a few names to keep them apart. */
+/** Names as printed: the repository adds ":promo" or ":SP" to a few names to keep them apart. A second copy reads "Name (2)". */
 export function displayName(name: string) {
-  return name.replace(/:(SP|promo|ares|u|Pathfinders|Turmoil)$/i, '');
+  const n = copyNumber(name);
+  const printed = baseName(name).replace(/:(SP|promo|ares|u|Pathfinders|Turmoil)$/i, '');
+  return n > 1 ? `${printed} (${n})` : printed;
 }

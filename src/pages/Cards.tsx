@@ -8,6 +8,7 @@ import { isLibraryCard, searchCards, useCards } from '../cards/data';
 import { MODULE_NAMES, TYPE_COLORS, TYPE_NAMES } from '../cards/names';
 import { RESOURCES, Square } from '../cards/symbols';
 import type { CardData } from '../cards/types';
+import { baseName, displayName } from '../game/data';
 import { loadGame, useGame } from '../game/store';
 import { colorHex } from '../play/uiState';
 
@@ -16,6 +17,7 @@ import { colorHex } from '../play/uiState';
 // beside the list.
 
 type Tab = 'library' | 'hand' | 'play';
+type Row = { key: string; c: CardData };
 
 export default function Cards() {
   const file = useCards();
@@ -33,12 +35,16 @@ export default function Cards() {
 
   const library = useMemo(() => (file ? file.cards.filter(isLibraryCard) : []), [file]);
   const byName = useMemo(() => new Map(library.map((c) => [c.name, c])), [library]);
-  const listed = useMemo(() => {
-    if (!s || tab === 'library') return library;
+  // Rows carry the key the game uses: a second copy in play ("Name#2") has its own resources.
+  const listed = useMemo<Row[]>(() => {
+    if (!s || tab === 'library') return library.map((c) => ({ key: c.name, c }));
     const names = tab === 'hand' ? s.players[s.config.me].hand : [...s.players[owner].tableau, ...s.players[owner].events];
-    return names.map((n) => byName.get(n)).filter((c): c is CardData => !!c);
+    return names.flatMap((n, i) => {
+      const c = byName.get(baseName(n));
+      return c ? [{ key: tab === 'hand' ? `${n}|${i}` : n, c }] : [];
+    });
   }, [s, tab, owner, library, byName]);
-  const results = useMemo(() => (tab === 'library' ? searchCards(listed, deferred) : listed), [listed, deferred, tab]);
+  const results = useMemo<Row[]>(() => (tab === 'library' ? searchCards(library, deferred).map((c) => ({ key: c.name, c })) : listed), [listed, library, deferred, tab]);
   const selected = selectedName ? library.find((c) => c.name === selectedName) : undefined;
   const setTab = (next: Tab, player?: number) => {
     const q = new URLSearchParams(params);
@@ -129,8 +135,8 @@ export default function Cards() {
             </p>
           )}
           <ul ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-2">
-            {results.map((c) => (
-              <li key={c.name}>
+            {results.map(({ key, c }) => (
+              <li key={key}>
                 <button
                   type="button"
                   onClick={() => select(c.name)}
@@ -139,11 +145,11 @@ export default function Cards() {
                 >
                   <span className="size-2.5 shrink-0 rounded-full border border-navy/30" style={{ background: TYPE_COLORS[c.type] }} aria-hidden />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium leading-tight">{c.name}</span>
+                    <span className="block truncate text-sm font-medium leading-tight">{tab === 'play' ? displayName(key) : c.name}</span>
                     <span className={cx('block truncate text-[0.6875rem] leading-tight', c.name === selectedName ? 'text-cream/75' : 'text-muted')}>
                       {TYPE_NAMES[c.type]} · {MODULE_NAMES[c.module]}
-                      {tab === 'play' && s && c.resource && ` · ${s.players[owner].cardRes[c.name] ?? 0} ${c.resource.toLowerCase()}`}
-                      {tab === 'play' && s?.players[owner].used.includes(c.name) && ' · used'}
+                      {tab === 'play' && s && c.resource && ` · ${s.players[owner].cardRes[key] ?? 0} ${c.resource.toLowerCase()}`}
+                      {tab === 'play' && s?.players[owner].used.includes(key) && ' · used'}
                     </span>
                   </span>
                   {tab !== 'play' && c.cost !== undefined && (c.type === 'automated' || c.type === 'active' || c.type === 'event') && <Square look={RESOURCES.megacredits}>{c.cost}</Square>}

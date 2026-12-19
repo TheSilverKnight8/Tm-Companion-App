@@ -4,7 +4,7 @@ import { HANDLERS } from './cards/registry';
 import './cards';
 import { buildColony, endGenerationColonies, trade } from './colonies';
 import { Ctx, NeedChoice } from './ctx';
-import { card, displayName, mapOf, maybeCard } from './data';
+import { baseName, card, displayName, mapOf, maybeCard, newCopyKey } from './data';
 import {
   askNumber, askOption, buyCost, discard, draw, eachHandler, gain, has, isSolo, limits, marsTerraformed, nameOf, pay, pl, placeOcean,
   placeTile, prod, raise, raiseTR, RES_NAMES, spend, spendHeat, unmet, zero, costOf,
@@ -268,7 +268,7 @@ function run(ctx: Ctx, a: Action) {
       return;
     }
     case 'production':
-      return endGeneration(ctx);
+      return endGeneration(ctx, !!a.allEnergyToHeat);
     case 'finish':
       s.phase = 'end';
       ctx.log('Game over');
@@ -325,11 +325,13 @@ export function playCard(ctx: Ctx, p: Who, c: CardData, o: { free?: boolean; dis
     if (c.name !== 'Special Design') delete x.memo['Special Design'];
   }
   if (c.type === 'prelude' && (c.startingMegaCredits ?? 0) < 0) spend(ctx, p, 'megacredits', -c.startingMegaCredits!);
+  // A second copy of a card already in play is kept apart ("Name#2"), with its own resources.
+  const key = c.type === 'event' ? c.name : newCopyKey(x.tableau, c.name);
   if (c.type === 'event') x.events.push(c.name);
-  else x.tableau.push(c.name);
+  else x.tableau.push(key);
   const prev = ctx.playing;
-  ctx.playing = c.name;
-  if (c.behavior) runBehavior(ctx, p, c.behavior, c.name, { extraTags: c.type === 'event' ? c.tags : undefined });
+  ctx.playing = key;
+  if (c.behavior) runBehavior(ctx, p, c.behavior, key, { extraTags: c.type === 'event' ? c.tags : undefined });
   HANDLERS[c.name]?.play?.(ctx, p);
   eachHandler(ctx, 'onCardPlayed', (owner, _n, h) => h.onCardPlayed!(ctx, owner, p, c));
   ctx.playing = prev;
@@ -341,7 +343,7 @@ function cardAction(ctx: Ctx, p: Who, name: string) {
   const x = pl(s, p);
   if (x.used.includes(name)) ctx.warn(`${displayName(name)}: its action was used this generation.`);
   ctx.log(`uses ${displayName(name)}`, p);
-  const h = HANDLERS[name];
+  const h = HANDLERS[baseName(name)];
   const c = maybeCard(name);
   if (h?.action) h.action(ctx, p);
   else if (c?.action) runBehavior(ctx, p, c.action, name, { isAction: true });
@@ -414,13 +416,20 @@ export function standardProject(ctx: Ctx, p: Who, name: string) {
 }
 
 
-function endGeneration(ctx: Ctx) {
+function endGeneration(ctx: Ctx, allEnergyToHeat = false) {
   const s = ctx.s;
   ctx.log(`Generation ${s.generation}: production`);
   eachHandler(ctx, 'onProduction', (owner, _n, h) => h.onProduction!(ctx, owner));
+  // Energy turns into heat. Supercapacitors: its owner chooses how much (before production, as in the card repository).
+  const toHeat = s.players.map((x, i) => {
+    if (allEnergyToHeat || !has(s, i, 'Supercapacitors') || x.res.energy <= 0) return x.res.energy;
+    const n = askNumber(ctx, `${x.name} (Supercapacitors): turn how much energy into heat?`, 0, x.res.energy, x.res.energy);
+    if (n < x.res.energy) ctx.log(`keeps ${x.res.energy - n} energy (Supercapacitors)`, i);
+    return n;
+  });
   s.players.forEach((x, i) => {
-    x.res.heat += x.res.energy;
-    x.res.energy = 0;
+    x.res.heat += toHeat[i];
+    x.res.energy -= toHeat[i];
     const got: string[] = [];
     for (const r of RES) {
       const n = r === 'megacredits' ? x.prod.megacredits + x.tr : x.prod[r];

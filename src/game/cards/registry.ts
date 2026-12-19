@@ -1,5 +1,6 @@
 import type { CardData } from '../../cards/types';
 import type { Ctx } from '../ctx';
+import { baseName } from '../data';
 import type { GameState, Param, Res, Tile, Who } from '../types';
 
 // Hand-written rules for the cards whose effects are not all data (the repository marks them
@@ -36,5 +37,5 @@ export function register(map: Record<string, Handler>) {
 }
 
 export function handlerOf(name: string): Handler | undefined {
-  return HANDLERS[name];
+  return HANDLERS[baseName(name)];
 }

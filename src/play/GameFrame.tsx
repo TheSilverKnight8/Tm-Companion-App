@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { Compass, ScrollText, Plus, Undo2 } from 'lucide-react';
+import { Lightbulb, ScrollText, Plus, Undo2 } from 'lucide-react';
 import { AppLayout } from '../components/Layout';
 import { Button, ButtonLink, Chip } from '../components/ui';
 import { useCards } from '../cards/data';
@@ -11,11 +11,11 @@ import { describeAction } from './describe';
 import { LogSheet } from './LogSheet';
 import { PromptSheet } from './PromptSheet';
 import { ResearchSheet } from './ResearchSheet';
-import { StrategySheet } from './StrategySheet';
+import { STRATEGY_PATH } from './Strategy';
 import { openPanel, usePanel } from './uiState';
 
-// The frame of the game screens (Players, Board, Log): the game's header buttons, and the
-// panels for entering actions and answering the app's questions.
+// The frame of the game screens (Resources, Strategy, Board): the game's header buttons, and
+// the panels for entering actions and answering the app's questions.
 
 const PHASE: Record<GameState['phase'], string> = { start: 'Setup', research: 'Research', action: 'Actions', final: 'Last turn', end: 'Game over' };
 
@@ -65,9 +65,11 @@ export function GameFrame({ title, children, className }: { title: string; child
           <Button size="sm" variant="ghost" onClick={() => openPanel({ kind: 'log' })} aria-label="Log">
             <ScrollText className="size-4" /> Log
           </Button>
-          <Button size="sm" onClick={() => openPanel({ kind: 'strategy' })} aria-label="Strategizer">
-            <Compass className="size-4" /> Ideas
-          </Button>
+          {title !== 'Strategy' && (
+            <ButtonLink to={STRATEGY_PATH} size="sm">
+              <Lightbulb className="size-4 text-accent" aria-hidden /> Strategy
+            </ButtonLink>
+          )}
           <Button size="sm" variant="primary" press onClick={() => openPanel({ kind: 'act', player: s.phase === 'action' ? nextActor(s) : s.config.me })}>
             <Plus className="size-4" /> Action
           </Button>
@@ -86,8 +88,6 @@ export function GameFrame({ title, children, className }: { title: string; child
         <ActionSheet key={panel.player} view={view} player={panel.player} />
       ) : panel?.kind === 'research' ? (
         <ResearchSheet view={view} />
-      ) : panel?.kind === 'strategy' ? (
-        <StrategySheet view={view} />
       ) : panel?.kind === 'log' ? (
         <LogSheet view={view} />
       ) : null}

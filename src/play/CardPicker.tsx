@@ -2,13 +2,16 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { allCards, displayName } from '../game/data';
 import { searchCards } from '../cards/data';
+import { inDeck } from '../cards/expansions';
 import { TYPE_COLORS } from '../cards/names';
 import type { CardData } from '../cards/types';
 import { Button, cx } from '../components/ui';
 import type { CardFilter } from '../game/types';
+import type { ModuleId } from '../setup/setup';
 
 // Name cards by search: the cards a player plays or draws. The hand (when known) is listed
-// first. `max` cards can be picked; `exact` asks for exactly that many.
+// first. `max` cards can be picked; `exact` asks for exactly that many. With `modules`, only
+// the cards in that game's deck are offered (src/cards/expansions.ts); cards in hand always are.
 
 export type Pool = 'hand' | 'all' | 'played' | 'corporation' | 'prelude' | 'project';
 
@@ -32,6 +35,8 @@ export function CardPicker({
   title,
   pool,
   hand = [],
+  modules,
+  initial = [],
   filter,
   max = 1,
   exact = false,
@@ -42,6 +47,10 @@ export function CardPicker({
   title: string;
   pool: Pool;
   hand?: string[];
+  /** The game's modules: cards outside its deck are left out. */
+  modules?: Record<ModuleId, boolean>;
+  /** Cards already picked when the picker opens. */
+  initial?: string[];
   filter?: CardFilter;
   max?: number;
   exact?: boolean;
@@ -50,15 +59,16 @@ export function CardPicker({
   extra?: (c: CardData) => string | undefined;
 }) {
   const [query, setQuery] = useState('');
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>(initial);
   const deferred = useDeferredValue(query);
-  const cards = useMemo(() => allCards().filter((c) => inPool(c, pool)), [pool]);
+  const pooled = useMemo(() => allCards().filter((c) => inPool(c, pool)), [pool]);
+  const cards = useMemo(() => (modules && pool !== 'played' ? pooled.filter((c) => inDeck(c, modules)) : pooled), [pooled, modules, pool]);
   const results = useMemo(() => {
     const list = searchCards(cards, deferred);
     // The filter is a hint (what the effect says), so non-matching cards stay findable below.
     return [...list.filter((c) => matches(c, filter)), ...list.filter((c) => !matches(c, filter))];
   }, [cards, deferred, filter]);
-  const handCards = useMemo(() => hand.map((n) => cards.find((c) => c.name === n)).filter((c): c is CardData => !!c), [hand, cards]);
+  const handCards = useMemo(() => hand.map((n) => pooled.find((c) => c.name === n)).filter((c): c is CardData => !!c), [hand, pooled]);
   const single = max === 1;
 
   const toggle = (name: string) => {

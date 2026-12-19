@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { COLONIES, GLOBAL_EVENTS, setCards } from '../src/game/data';
 import { apply, newGame } from '../src/game/engine';
+import { upgradeGame } from '../src/game/store';
+import { expansionsUsed, inDeck, type Expansion } from '../src/cards/expansions';
 import { victoryPoints } from '../src/game/scoring';
 import type { Action, ActionKind, Answer, GameState, Prompt } from '../src/game/types';
 import type { CardData } from '../src/cards/types';
@@ -142,4 +144,79 @@ test('standard projects, milestones, awards, trade, lobby and the end of a gener
   expect(r.s.phase).toBe('research');
   // Turmoil: everyone loses 1 TR at the end of the generation.
   expect(r.s.players.map((x) => x.tr)).toEqual(s.players.map((x) => x.tr - 1));
+});
+
+/** Runs an action with the given answers first, then the first choice for any other question. */
+function runWith(s: GameState, p: number, kind: ActionKind, answers: Answer[]) {
+  const queue = [...answers];
+  const a = { ...kind, p, choices: [] as Answer[] } as Action;
+  for (let k = 0; k < 60; k++) {
+    const r = apply(s, a, 0);
+    if (!r.prompt) return r;
+    a.choices.push(queue.length ? queue.shift()! : auto(r.prompt));
+  }
+  throw new Error('too many questions');
+}
+
+test('two copies of a card keep their own resources and their own action', () => {
+  let s = midGame();
+  s = runWith(s, 0, { t: 'play', card: 'Weather Balloons' }, []).state;
+  s = runWith(s, 0, { t: 'play', card: 'Weather Balloons' }, []).state;
+  expect(s.players[0].tableau.filter((n) => n.startsWith('Weather Balloons'))).toEqual(['Weather Balloons', 'Weather Balloons#2']);
+  // The second copy: add 1 floater (the second option).
+  s = runWith(s, 0, { t: 'cardAction', card: 'Weather Balloons#2' }, [1]).state;
+  expect(s.players[0].cardRes['Weather Balloons#2']).toBe(1);
+  expect(s.players[0].cardRes['Weather Balloons'] ?? 0).toBe(0);
+  expect(s.players[0].used).toContain('Weather Balloons#2');
+  expect(s.players[0].used).not.toContain('Weather Balloons');
+  expect(s.log.at(-1)?.text).toContain('Weather Balloons (2)');
+});
+
+test('Supercapacitors: its owner chooses how much energy turns into heat', () => {
+  let s = midGame();
+  s = runWith(s, 0, { t: 'play', card: 'Supercapacitors' }, []).state;
+  for (const x of s.players) x.res.energy = 5;
+  const before = structuredClone(s.players.map((x) => ({ ...x.res, prodEnergy: x.prod.energy, prodHeat: x.prod.heat })));
+  const a = { t: 'production', p: -1, choices: [] as Answer[] } as Action;
+  let asked = 0;
+  let r = apply(s, a, 0);
+  while (r.prompt) {
+    if (r.prompt.title.includes('Supercapacitors')) asked++;
+    a.choices.push(r.prompt.title.includes('Supercapacitors') ? 2 : auto(r.prompt));
+    r = apply(s, a, 0);
+  }
+  expect(asked).toBe(1);
+  // Player 0 kept 3 energy; the others turned all 5 into heat.
+  expect(r.state.players[0].res.energy).toBe(3 + before[0].prodEnergy);
+  expect(r.state.players[0].res.heat).toBe(before[0].heat + 2 + before[0].prodHeat);
+  expect(r.state.players[1].res.energy).toBe(before[1].prodEnergy);
+});
+
+test('a game saved before version 2 keeps turning all energy into heat', () => {
+  const g = upgradeGame({ format: 'mars-companion-game', version: 1, config, actions: [{ t: 'production', p: -1, choices: [] }], data: '', started: '' });
+  expect(g?.version).toBe(2);
+  expect(g?.actions[0]).toMatchObject({ t: 'production', allEnergyToHeat: true });
+});
+
+test('cards that use an expansion that is off are left out of the deck (the table rule)', () => {
+  const list = cards.filter((c) => c.type !== 'standard_project' && c.type !== 'standard_action');
+  const using = (x: Expansion) => list.filter((c) => expansionsUsed(c).includes(x)).length;
+  // The counts in the list Caleb checked.
+  expect([using('venus'), using('colonies'), using('turmoil'), using('prelude')]).toEqual([66, 35, 32, 73]);
+  const all = { corpera: true, venus: true, colonies: true, prelude: true, prelude2: true, turmoil: true, promo: true };
+  const none = { ...all, venus: false, colonies: false, turmoil: false, prelude: false, prelude2: false };
+  const ok = (name: string, m: typeof all) => inDeck(cards.find((c) => c.name === name)!, m);
+  expect(ok('Dirigibles', none)).toBe(false); // Venus tag
+  expect(ok('Luna Metropolis', none)).toBe(true); // Venus Next box, no Venus tag or track
+  expect(ok('Titan Shuttles', none)).toBe(true); // floaters, no Venus tag
+  expect(ok('Productive Outpost', none)).toBe(false); // colonies (by its wording)
+  expect(ok('Warp Drive', none)).toBe(true);
+  expect(ok('Banned Delegate', none)).toBe(false);
+  expect(ok('Lakefront Resorts', none)).toBe(true);
+  expect(ok('Donation', none)).toBe(false);
+  expect(ok('Valley Trust', none)).toBe(false); // refers to preludes
+  expect(ok('Valley Trust', { ...none, prelude2: true })).toBe(true);
+  expect(ok('Donation', { ...none, prelude2: true })).toBe(false); // Prelude's own preludes need Prelude
+  expect(ok('Supercapacitors', { ...all, promo: false })).toBe(false);
+  expect(list.every((c) => inDeck(c, all))).toBe(true);
 });

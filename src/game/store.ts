@@ -7,10 +7,13 @@ import type { Action, ActionKind, Answer, GameConfig, GameState, Prompt, Who } f
 
 // The game in progress, kept in this browser: the setup and the list of actions entered.
 // The state is worked out from them on load. Changing what is saved means raising
-// GAME_VERSION and teaching upgrade() to read older games.
+// GAME_VERSION and teaching upgradeGame() to read older games.
 
 export { GAME_FORMAT };
-export const GAME_VERSION = 1;
+// Version 2: Supercapacitors asks how much energy turns into heat at production; older games
+// keep their results (all energy turned into heat). A second copy of a card in play has its own
+// resources and action (no change to the saved actions).
+export const GAME_VERSION = 2;
 const KEY = GAME_KEY;
 
 interface SavedGame {
@@ -39,18 +42,22 @@ let raw: SavedGame | null | undefined;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-function upgrade(x: unknown): SavedGame | null {
+/** Reads a saved game, bringing an older version forward. Exported for the tests. */
+export function upgradeGame(x: unknown): SavedGame | null {
   if (!x || typeof x !== 'object') return null;
   const g = x as Partial<SavedGame>;
   if (g.format !== GAME_FORMAT || typeof g.version !== 'number' || g.version > GAME_VERSION) return null;
   if (!g.config || !Array.isArray(g.actions)) return null;
-  return { format: GAME_FORMAT, version: GAME_VERSION, config: g.config, actions: g.actions, data: g.data ?? '', started: g.started ?? '' };
+  let actions = g.actions;
+  // Version 1 turned all energy into heat at production, Supercapacitors or not.
+  if (g.version < 2) actions = actions.map((a) => (a.t === 'production' ? { ...a, allEnergyToHeat: true } : a));
+  return { format: GAME_FORMAT, version: GAME_VERSION, config: g.config, actions, data: g.data ?? '', started: g.started ?? '' };
 }
 
 function readRaw(): SavedGame | null {
   if (raw === undefined) {
     try {
-      raw = upgrade(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
+      raw = upgradeGame(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
     } catch {
       raw = null;
     }

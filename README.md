@@ -6,13 +6,13 @@ The app is built in stages, each tried before the next starts. What the app does
 
 ## What is in it
 
-Stage 1 and, at Caleb's request, stages 2 to 8 together. Stage 9 (tuning from playtests) comes after Caleb's checkpoint.
+Stage 1 and, at Caleb's request, stages 2 to 8 together. Stage 9 (tuning from playtests) is under way: round 1 of Caleb's feedback is in `docs/decisions.md`.
 
 | Area | What it does |
 | --- | --- |
-| Tracker | Every action at the table is entered by who did it and what they did: cards, card actions, standard projects, conversions, milestones, awards, trades, delegates, passes. The app works out the effects and asks when a choice is needed (a player, a card, a space on the map, how a cost was paid). Undo takes back the last action, as many times as needed. Research: opponents' cards bought as a count, your own by name. Production, Venus Next's World Government step, colony tracks and the Turmoil phase at the end of each generation; final scoring. Adjust fixes any count when the table and the app disagree. Saved on the phone. |
-| Screens | Resources (each player's resources, production, TR, hand and tags; the global parameters), Board (the map, milestones and awards, colonies, Turmoil), Cards (the library, your hand, cards in play), Setup. |
-| Strategizer | Reads each player's win con from the corporation, preludes and board state, and ranks the moves open now. Suggestions only. |
+| Tracker | Every action at the table is entered by who did it and what they did: cards, card actions, standard projects, conversions, milestones, awards, trades, delegates, passes. The app works out the effects and asks when a choice is needed (a player, a card, a space on the map, how a cost was paid). Undo takes back the last action, as many times as needed. Research: opponents' cards bought as a count, your own by name. Production, Venus Next's World Government step, colony tracks and the Turmoil phase at the end of each generation; final scoring. Adjust fixes any count when the table and the app disagree. With an expansion off, the card lists leave out the cards that use it (the table's rule). Saved on the phone. |
+| Screens | Resources (each player's resources, production, TR, hand and tags; the global parameters; on wide screens, your strategy beside them), Strategy, Board (the map, milestones and awards, colonies, Turmoil), Cards (the library, your hand, cards in play), Setup. |
+| Strategizer | Reads each player's win con from the corporation, preludes and board state, and ranks the moves open now. Suggestions only. On its own screen; your top idea shows on your turn and at the top of your action menu. |
 | Card library | All 546 in-scope cards (base, Corporate Era, Venus Next, Colonies, Prelude, Prelude 2, Turmoil, promos), searched by name. A card shows its cost, type, tags, requirements, victory points and effects, drawn with the app's own symbols, and its rules text. No card art, no flavor text. |
 | Setup | Players in seating order (1 to 5; one is a solo game), which one is you, who goes first, the expansions, the Draft variant and the map; the colony tiles when a game starts. Kept on the phone. |
 | App | Installable, works offline, made for a phone held sideways. |

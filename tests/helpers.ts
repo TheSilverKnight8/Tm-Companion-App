@@ -24,7 +24,7 @@ export type SeedAction = Record<string, unknown> & { t: string; p: number; choic
 
 /** Saves a game in the browser before the app starts (only if none is saved, so reloads keep changes). */
 export async function seed(page: Page, cfg: ReturnType<typeof config>, actions: SeedAction[]) {
-  const saved = { format: 'mars-companion-game', version: 1, config: cfg, actions: actions.map((a) => ({ choices: [], ...a })), data: '', started: '' };
+  const saved = { format: 'mars-companion-game', version: 2, config: cfg, actions: actions.map((a) => ({ choices: [], ...a })), data: '', started: '' };
   await page.addInitScript(
     ([k, v]) => {
       if (!localStorage.getItem(k)) localStorage.setItem(k, v);

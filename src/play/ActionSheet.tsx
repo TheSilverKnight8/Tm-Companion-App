@@ -3,7 +3,7 @@ import { ChevronLeft } from 'lucide-react';
 import { Button, cx } from '../components/ui';
 import { HANDLERS } from '../game/cards';
 import { colonyActive, tradeCost } from '../game/colonies';
-import { displayName, maybeCard } from '../game/data';
+import { baseName, displayName, maybeCard } from '../game/data';
 import { MAX_AWARDS, MAX_MILESTONES, MILESTONE_COST, spCost, STANDARD_PROJECTS } from '../game/engine';
 import { active, costOf, isSolo, limits, unmet } from '../game/rules';
 import { awardCost, awardScore, awardsInPlay, milestoneProgress, milestonesInPlay } from '../game/scoring';
@@ -12,19 +12,29 @@ import { LOBBY_COST, partyActionName } from '../game/turmoil';
 import { RES, type Adjustment, type GameState, type Res, type Who } from '../game/types';
 import { RESOURCES, Square } from '../cards/symbols';
 import { CardPicker } from './CardPicker';
+import { TopIdea } from './Strategy';
 import { Choice, Sheet, Stepper } from './Sheet';
 import { closePanel, openPanel, playerColors } from './uiState';
 
 // The action composer: pick who acted, then what they did. Every visible action at the
 // table is one or two taps here; anything the app then needs comes up as a question.
 
-type Mode = 'menu' | 'play' | 'corp' | 'keep' | 'keepNames' | 'prelude' | 'cardAction' | 'sp' | 'milestone' | 'award' | 'trade' | 'draw' | 'discard' | 'adjust';
+type Mode = 'menu' | 'first' | 'play' | 'corp' | 'keep' | 'keepNames' | 'prelude' | 'cardAction' | 'sp' | 'milestone' | 'award' | 'trade' | 'adjust';
 
 const SP_NAMES: Record<string, string> = { 'Power Plant:SP': 'Power Plant', 'Asteroid:SP': 'Asteroid' };
 
+/** The corporation's first action, while it is still to be taken (it must be the player's first action). */
+function pendingFirstAction(s: GameState, p: Who) {
+  const x = s.players[p];
+  const corp = x?.corps[0] ? maybeCard(x.corps[0]) : undefined;
+  if (s.phase !== 'action' || !corp || x.memo['firstAction']) return undefined;
+  return corp.firstAction || HANDLERS[corp.name]?.firstAction ? corp : undefined;
+}
+
 export function ActionSheet({ view, player }: { view: GameView; player: Who }) {
   const s = view.state;
-  const [mode, setMode] = useState<Mode>('menu');
+  // A player whose corporation has a first action still to take starts there.
+  const [mode, setMode] = useState<Mode>(() => (pendingFirstAction(s, Math.min(player, s.players.length - 1)) ? 'first' : 'menu'));
   const [corp, setCorp] = useState('');
   const [kept, setKept] = useState(0);
   const p = Math.min(player, s.players.length - 1);
@@ -39,6 +49,7 @@ export function ActionSheet({ view, player }: { view: GameView; player: Who }) {
 
   const titles: Record<Mode, string> = {
     menu: 'What did they do?',
+    first: 'First action',
     play: 'Play a card',
     corp: 'Corporation',
     keep: 'Cards kept',
@@ -49,8 +60,6 @@ export function ActionSheet({ view, player }: { view: GameView; player: Who }) {
     milestone: 'Claim a milestone',
     award: 'Fund an award',
     trade: 'Trade',
-    draw: 'Draw cards',
-    discard: 'Discard cards',
     adjust: 'Adjust',
   };
 
@@ -81,7 +90,7 @@ export function ActionSheet({ view, player }: { view: GameView; player: Who }) {
               title={q.name}
               onClick={() => {
                 openPanel({ kind: 'act', player: i });
-                setMode('menu');
+                setMode(pendingFirstAction(s, i) ? 'first' : 'menu');
               }}
               className={cx('flex h-8 max-w-24 items-center gap-1 rounded-lg border px-1.5 text-xs font-medium', i === p ? 'border-navy bg-navy text-on-accent' : 'border-line bg-surface')}
             >
@@ -93,10 +102,12 @@ export function ActionSheet({ view, player }: { view: GameView; player: Who }) {
       }
     >
       {mode === 'menu' && <Menu s={s} p={p} setMode={setMode} done={done} />}
+      {mode === 'first' && <FirstAction s={s} p={p} setMode={setMode} done={done} />}
       {mode === 'play' && (
         <CardPicker
           title={`${x.name} plays`}
           pool="project"
+          modules={s.config.modules}
           hand={isMe ? x.hand : []}
           extra={(c) => {
             const miss = unmet(s, p, c).length > 0;
@@ -110,6 +121,7 @@ export function ActionSheet({ view, player }: { view: GameView; player: Who }) {
         <CardPicker
           title={`${x.name}’s corporation`}
           pool="corporation"
+          modules={s.config.modules}
           onDone={([name]) => {
             if (!name) return;
             setCorp(name);
@@ -140,8 +152,8 @@ export function ActionSheet({ view, player }: { view: GameView; player: Who }) {
           </div>
         </div>
       )}
-      {mode === 'keepNames' && <CardPicker title={`Which ${kept} cards did you keep?`} pool="project" max={kept} doneLabel="Keep" onDone={(names) => done({ t: 'corp', card: corp, kept, names })} />}
-      {mode === 'prelude' && <CardPicker title={`${x.name}’s prelude`} pool="prelude" onDone={([name]) => name && done({ t: 'prelude', card: name })} />}
+      {mode === 'keepNames' && <CardPicker title={`Which ${kept} cards did you keep?`} pool="project" modules={s.config.modules} max={kept} doneLabel="Keep" onDone={(names) => done({ t: 'corp', card: corp, kept, names })} />}
+      {mode === 'prelude' && <CardPicker title={`${x.name}’s prelude`} pool="prelude" modules={s.config.modules} onDone={([name]) => name && done({ t: 'prelude', card: name })} />}
       {mode === 'cardAction' && <CardActions s={s} p={p} done={done} />}
       {mode === 'sp' && (
         <div className="grid grid-cols-2 gap-1.5">
@@ -201,22 +213,28 @@ export function ActionSheet({ view, player }: { view: GameView; player: Who }) {
           </p>
         </div>
       )}
-      {(mode === 'draw' || mode === 'discard') && (
-        <div>
-          <p className="mb-2 text-sm">
-            How many cards did {x.name} {mode}?{mode === 'draw' && !isMe ? ' (cards paid for are entered with the card that bought them)' : ''}
-          </p>
-          <div className="grid grid-cols-6 gap-1.5">
-            {Array.from({ length: 10 }, (_, k) => k + 1).map((k) => (
-              <Choice key={k} className="items-center" onClick={() => done({ t: mode, count: k })}>
-                {k}
-              </Choice>
-            ))}
-          </div>
-        </div>
-      )}
       {mode === 'adjust' && <AdjustEditor s={s} p={p} done={done} />}
     </Sheet>
+  );
+}
+
+/** The corporation's first action, offered on its own when the player opens the composer. */
+function FirstAction({ s, p, setMode, done }: { s: GameState; p: Who; setMode: (m: Mode) => void; done: (k: Parameters<typeof act>[1]) => void }) {
+  const x = s.players[p];
+  const corp = pendingFirstAction(s, p);
+  if (!corp) return <Menu s={s} p={p} setMode={setMode} done={done} />;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm">
+        {x.name}’s first action is {displayName(corp.name)}’s: <strong>{corp.initialActionText ?? 'its first action'}</strong>.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" onClick={() => done({ t: 'firstAction' })}>
+          Record first action
+        </Button>
+        <Button onClick={() => setMode('menu')}>Something else</Button>
+      </div>
+    </div>
   );
 }
 
@@ -224,8 +242,6 @@ function Menu({ s, p, setMode, done }: { s: GameState; p: Who; setMode: (m: Mode
   const x = s.players[p];
   const preludes = s.config.modules.prelude || s.config.modules.prelude2;
   const preludesPlayed = x.tableau.filter((n) => maybeCard(n)?.type === 'prelude').length;
-  const corp = x.corps[0] ? maybeCard(x.corps[0]) : undefined;
-  const hasFirst = !!corp && !x.memo['firstAction'] && !!(corp.firstAction || HANDLERS[corp.name]?.firstAction);
   const actions = cardsWithActions(s, p);
   const unused = actions.filter((n) => !x.used.includes(n)).length;
   const solo = isSolo(s);
@@ -248,7 +264,6 @@ function Menu({ s, p, setMode, done }: { s: GameState; p: Who; setMode: (m: Mode
   if (s.phase === 'action') {
     add('play', 'Play a card', () => setMode('play'), x.hand.length ? `${x.hand.length} named in hand` : `${x.handCount} in hand`, { primary: s.phase === 'action' });
     add('action', 'Card action', () => setMode('cardAction'), actions.length ? `${unused} of ${actions.length} unused` : 'no actions in play', { disabled: actions.length === 0 });
-    if (hasFirst) add('first', 'First action', () => done({ t: 'firstAction' }), displayName(corp!.name), { primary: true });
     add('sp', 'Standard project', () => setMode('sp'));
   }
   if (s.phase === 'action' || s.phase === 'final') {
@@ -267,8 +282,6 @@ function Menu({ s, p, setMode, done }: { s: GameState; p: Who; setMode: (m: Mode
     }
     add('pass', 'Pass', () => done({ t: 'pass' }), x.passed ? 'passed already' : 'for this generation');
   }
-  add('draw', 'Draw cards', () => setMode('draw'), 'from a card effect');
-  add('discard', 'Discard cards', () => setMode('discard'));
   add('adjust', 'Adjust', () => setMode('adjust'), 'fix any count');
 
   return (
@@ -276,6 +289,7 @@ function Menu({ s, p, setMode, done }: { s: GameState; p: Who; setMode: (m: Mode
       {s.phase === 'research' && <p className="mb-2 text-sm text-muted">Research phase: enter the cards bought with Research, at the top of the Players screen.</p>}
       {s.phase === 'final' && <p className="mb-2 text-sm text-muted">Last generation: players may turn plants into greeneries, then finish the game.</p>}
       {x.passed && s.phase === 'action' && <p className="mb-2 text-sm text-warn">{x.name} has passed this generation.</p>}
+      {p === s.config.me && s.phase === 'action' && !x.passed && <TopIdea s={s} p={p} className="mb-2" />}
       <div className="grid grid-cols-3 gap-1.5">{items}</div>
     </div>
   );
@@ -285,7 +299,7 @@ function Menu({ s, p, setMode, done }: { s: GameState; p: Who; setMode: (m: Mode
 export function cardsWithActions(s: GameState, p: Who) {
   return active(s, p).filter((n) => {
     const c = maybeCard(n);
-    return !!(c?.action || HANDLERS[n]?.action);
+    return !!(c?.action || HANDLERS[baseName(n)]?.action);
   });
 }
 
@@ -349,6 +363,21 @@ function AdjustEditor({ s, p, done }: { s: GameState; p: Who; done: (k: Paramete
           Record
         </Button>
       </div>
+      {resCards.length > 0 && (
+        <div>
+          <h3 className="label-caps mb-1">Resources on cards</h3>
+          <div className="flex flex-col gap-1">
+            {resCards.map((n) => (
+              <div key={n} className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate">
+                  {displayName(n)} <span className="text-xs text-muted">({x.cardRes[n] ?? 0} {maybeCard(n)?.resource?.toLowerCase()})</span>
+                </span>
+                <Stepper label={`${displayName(n)} resources change`} value={a.cardRes[n] ?? 0} onChange={(k) => setA({ ...a, cardRes: { ...a.cardRes, [n]: k } })} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       <table className="w-full">
         <thead>
           <tr className="text-left text-[0.6875rem] text-muted">
@@ -381,21 +410,6 @@ function AdjustEditor({ s, p, done }: { s: GameState; p: Who; done: (k: Paramete
           Cards in hand <Stepper label="Hand change" value={a.handCount} onChange={(n) => setA({ ...a, handCount: n })} /> <span className="text-xs text-muted">{x.handCount}</span>
         </label>
       </div>
-      {resCards.length > 0 && (
-        <div>
-          <h3 className="label-caps mb-1">Resources on cards</h3>
-          <div className="flex flex-col gap-1">
-            {resCards.map((n) => (
-              <div key={n} className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate">
-                  {displayName(n)} <span className="text-xs text-muted">({x.cardRes[n] ?? 0} {maybeCard(n)?.resource?.toLowerCase()})</span>
-                </span>
-                <Stepper label={`${n} resources change`} value={a.cardRes[n] ?? 0} onChange={(k) => setA({ ...a, cardRes: { ...a.cardRes, [n]: k } })} />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
       <div>
         <h3 className="label-caps mb-1">Global parameters (steps)</h3>
         <div className="grid grid-cols-2 gap-1.5">

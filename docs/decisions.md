@@ -28,6 +28,9 @@ Macro to micro, with a test checkpoint at the end of each stage. Each stage star
 | Stage plan | "The stage plan is good." |
 | App name, variants, solo games, data beyond cards, where the library goes | "The rest of your questions I am leaving up to your decision." Claude Code's choices are below; each can be changed. |
 | Stages 2 to 8 | "Try get all the rest done in one phase." Built together; one checkpoint at the end. |
+| Merge of stages 1 to 8 | "Yes, merge it to main." |
+| Tier lists (asked after the checkpoint) | "Nevermind tier lists for now." Not built. |
+| Playtest feedback, round 1 | See "Playtest feedback, round 1 (Stage 9)" below. |
 
 ## Claude Code's calls (Caleb: "up to your decision"; revisable)
 
@@ -91,13 +94,13 @@ None open.
 | Item | Choice |
 | --- | --- |
 | Game record | The phone keeps the setup and the list of actions entered at the table. The game state is worked out from that list (`src/game/engine.ts`), so undo takes back the last action, with no limit (SPEC), and a saved game is the setup plus the list. The game is saved in this browser after every action, with `format` and `version` (`GAME_VERSION` in `src/game/store.ts`). |
-| How an action is entered | **Action** (or a tap on a player's column) opens the composer: who acted, then what they did: play a card (search by name; your named hand first), card action, first action, standard project, plants into a greenery, heat into temperature, milestone, award, trade, lobby, the ruling party's action, pass, draw, discard, Adjust. Two or three taps for most actions. |
+| How an action is entered | **Action** (or a tap on a player's column) opens the composer: who acted, then what they did: play a card (search by name; your named hand first), card action, standard project, plants into a greenery, heat into temperature, milestone, award, trade, lobby, the ruling party's action, pass, Adjust (Caleb's list, round 1). A corporation's first action comes up on its own (see round 1). Two or three taps for most actions. |
 | Questions | When an effect needs a choice (SPEC: tap the target), the action stops and asks: a player, a card in play, a space on the map, a colony, a party, a number, an option, card names, or how a cost was paid (only when something besides M€ may be used). The answer is stored with the action, so working the list out again gives the same result. **Back** undoes the last answer; **Cancel** drops the action. |
 | When the app and the table disagree | The table wins. A card whose requirements the app does not count as met asks "Record anyway". A payment may take a count below zero (shown in red). A tile can go on any free space ("Any free space"). An effect the app cannot finish is recorded as far as it got, with a warning in the log. **Adjust** changes any count (resources, production, TR, hand size, resources on cards, global parameters) and is recorded like any other action. |
-| Screens | **Resources:** the global parameters, a bar with the next step (corporations, preludes, research, production, final greeneries), and one column per player: TR, corporation, resources and production, hand size, cards played, tags. **Board:** the map sized to the screen's height, with milestones and awards (each player's progress), colonies (tracks, colonies, fleets) and Turmoil (ruling party and policy, chairman, delegates, leaders, reserve, influence, global events) beside it. **Cards:** the library, your hand, and each player's cards in play with their resources. **Setup.** The header holds the generation and phase, Undo, Log, Ideas (the strategizer) and Action. |
+| Screens | **Resources:** the global parameters, a bar with the next step (corporations, preludes, research, production, final greeneries), and one column per player: TR, corporation, resources and production, hand size, cards played, tags. **Board:** the map sized to the screen's height, with milestones and awards (each player's progress), colonies (tracks, colonies, fleets) and Turmoil (ruling party and policy, chairman, delegates, leaders, reserve, influence, global events) beside it. **Cards:** the library, your hand, and each player's cards in play with their resources. **Strategy** (round 1): the strategizer for any player. **Setup.** The header holds the generation and phase, Undo, Log, Strategy and Action. |
 | Game start | Setup's **Start game**. With Colonies, the colony tiles on the table are picked first: players + 2, one more with one or two players (the source repository's `ColonyDealer`). With Turmoil, the coming and distant global events are entered; in a solo game, the neutral player's two cities and greeneries are placed. Then each corporation with the number of cards kept (your own cards by name), then the preludes. |
-| Research | One panel: cards bought by each player (0 to 4); your own by name (SPEC). |
-| End of a generation | **Production** appears once everyone has passed: production (energy becomes heat; M€ is production plus TR), then Venus Next's World Government step (the first player chooses), colony tracks move up and fleets come back, the Turmoil phase (it asks for the newly revealed distant event), and the next generation with the next first player. |
+| Research | One panel: cards bought by each player (0 to 4); your own by name (SPEC). Naming your cards comes back to the panel (naming more cards than your count raises it); one **Record** saves every count and the names (round 1). |
+| End of a generation | **Production** appears once everyone has passed: production (energy becomes heat, all of it unless the player has Supercapacitors, who is asked how much; M€ is production plus TR), then Venus Next's World Government step (the first player chooses), colony tracks move up and fleets come back, the Turmoil phase (it asks for the newly revealed distant event), and the next generation with the next first player. |
 | End of the game | When temperature, oxygen and oceans are all maxed (solo: after generation 14; 12 with Prelude; one more on Amazonis Planitia), the production phase leads to the last generation: plants into greeneries, then **Finish game** and the score table (TR, milestones, awards, greeneries, cities, cards). |
 | Who acts next | The composer opens on a best guess: the same player after one action, the next player after two actions or a pass. Any player is one tap away. |
 
@@ -139,10 +142,36 @@ Measured at 844×390 on the Board screen: the 9-row maps give hexes about 39×45
 
 ## Questions for Caleb (at the checkpoint of stages 2 to 8)
 
-- The strategizer's method above: keep, change or tune.
-- Hex size: is zoom enough on Amazonis Planitia, or should the map prompt open zoomed on that map?
-- Merging `full-build` to `main` publishes the site; waiting for Caleb's go-ahead.
+- The strategizer's method above: keep, change or tune. (Open.)
+- Hex size: is zoom enough on Amazonis Planitia, or should the map prompt open zoomed on that map? (Open.)
+- Merging `full-build` to `main`: done on Caleb's go-ahead.
+
+## Playtest feedback, round 1 (Stage 9)
+
+Built on the branch `feedback-1`.
+
+| Caleb's feedback | What changed |
+| --- | --- |
+| A player with two copies of Weather Balloons: using one action took both (both got the floater, both showed as used). | The app kept cards by name, so two copies shared one resource count and one "used" mark. A second copy of a card in play is now kept as its own card ("Weather Balloons (2)" on screen, `Name#2` in the saved state): its own resources, its own action, its own row in Adjust and in the cards in play. Its effects apply as a second card's would. Limit: a few hand-written card rules add resources to the card by name; for a second copy of one of those, the resources go to the first copy (fix them with Adjust). |
+| Wanted: adjust the resources on resource cards. | Adjust already had it, at the bottom, below the edge of the screen on a phone. **Resources on cards** is now the first thing in Adjust. |
+| Research: naming your cards closed the window, and the other players' counts were not counted. | Naming your cards returned straight to the game: with one card bought, picking it recorded the whole step; the other counts were whatever the steppers showed (0 if not yet set). Naming now comes back to the panel, and one Record saves everything. |
+| Menu: keep play a card, card action, standard project, plants, heat, milestone, award, trade, lobby, ruling party action, pass, Adjust; "corporation first actions are prompted automatically". | Draw cards, Discard cards and First action are gone from the menu (old games with draw or discard actions still load). When a player whose corporation has a first action still to take opens the composer, it opens on that first action (the card's text and **Record first action**; **Something else** goes to the menu). |
+| Supercapacitors: converting energy to heat is optional; the app turned all energy into heat. | The app had no rule for it. At production, each player with Supercapacitors is asked how much energy turns into heat (all of it by default), before production, as in the card repository. `GAME_VERSION` 2: games saved earlier keep their results (their production steps turn all energy into heat, as when they were recorded). |
+| "Hydroelectric power": an effect on another player's turn. | That card is Neptunian Power Consultants (its resource is the hydroelectric resource). The app already asks its owner, during whoever's action places an ocean, whether to pay 5 M€; tested, no change. |
+| How the table plays expansions: with an expansion off, the cards that interact with it are taken out; cards from its box that work without it stay. Venus: Venus tags and the Venus track. Colonies: trading and colonies. Turmoil the same way. Most promos stay. | The card lists in a game (playing a card, drawn and bought cards, corporations, preludes) offer only that game's deck (`src/cards/expansions.ts`, read from each card's tags, symbols, effects, requirements and wording). Caleb was sent the list this gives: without Venus Next 66 cards go (7 from its box stay), without Colonies 35 (32 stay), without Turmoil 32 (4 stay). A test keeps those counts. The library still shows every card. The strategizer needs no filter: it works from the cards in hand and in play. |
+| Strategy was hard to find; the app ended up a slow recorder. On a computer there is room for strategy beside the players; on a phone, its own page with a more pronounced icon, prompting, and more ways to get there. | **Strategy** screen in the rail, in red with a light-bulb icon (any player, the phone's player first). On screens 1024 px wide or more, the phone owner's win con and top five moves sit beside the player columns on Resources. When it is your turn, the bar on Resources says so and shows your top idea, a link to the Strategy screen; the same link heads your action menu. The header button reads Strategy (it was Ideas). |
+
+Claude Code's calls in round 1 (revisable):
+
+- **Prelude and Prelude 2** (not covered by Caleb's message; Caleb went ahead with these defaults): each set's prelude cards come with that set; Valley Trust and WG Project, which refer to preludes, need either set. **Corporate Era** has no rules of its own, so its cards stay when it is off. **Dawn City and Luna Metropolis** stay (no Venus tag or track), though their city spaces are printed on the Venus Next board.
+- **Promos off** leaves the promo cards out of the card lists (the toggle had no effect on cards before).
+- The first action is offered rather than recorded on its own, so nothing is recorded without a tap.
+- 1024 px is the width from which the strategy panel shows beside the players (tablets in landscape and computers; phones held sideways are narrower).
 
 ## Testing (stages 2 to 8)
 
 `npm run typecheck`, `npm run build` and `npm test` pass: 30 tests. Added to Stage 1's: starting a game from Setup, recording an action, undo and reload; a question with Back and Cancel (and CrediCor's rebate); production and research with named cards; the solo setup; the last generation and the score table; Adjust; the strategizer; the screens with five players, every expansion and Amazonis Planitia fitting 844×390 without errors; the game screens without a game; and the two engine tests (every card played, every action run, every global event resolved).
+
+## Testing (round 1)
+
+`npm run typecheck`, `npm run build` and `npm test` pass: 41 tests. Added: two copies of a card (engine and screens), Supercapacitors (engine and screens), the saved-game upgrade to version 2, the expansion rule (the counts in the list Caleb was sent, and single cards on either side of it), the first action coming up on its own and the agreed menu, research naming and recording everyone, the top idea leading to the Strategy screen, the strategy panel on a wide screen, and the Strategy screen fitting 844×390 with five players and every expansion.

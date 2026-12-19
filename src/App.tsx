@@ -7,6 +7,7 @@ const Cards = lazy(() => import('./pages/Cards'));
 const About = lazy(() => import('./pages/About'));
 const Resources = lazy(() => import('./pages/Resources'));
 const Board = lazy(() => import('./pages/Board'));
+const Strategy = lazy(() => import('./pages/Strategy'));
 
 export default function App() {
   return (
@@ -18,6 +19,7 @@ export default function App() {
           <Route path="/cards" element={<Cards />} />
           <Route path="/resources" element={<Resources />} />
           <Route path="/board" element={<Board />} />
+          <Route path="/strategy" element={<Strategy />} />
           <Route path="/about" element={<About />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

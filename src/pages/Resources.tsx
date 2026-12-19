@@ -9,11 +9,12 @@ import { act, type GameView } from '../game/store';
 import { RES, type GameState } from '../game/types';
 import { GameFrame } from '../play/GameFrame';
 import { Globals } from '../play/Globals';
+import { StrategySide, TopIdea, useWide } from '../play/Strategy';
 import { openPanel, playerColors } from '../play/uiState';
 
 // The Resources screen (SPEC: separate screens for cards, resources and the board): every
 // player's resources, production, TR and hand at a glance. A tap on a player opens the
-// action composer for them.
+// action composer for them. On wide screens the strategizer sits beside the players.
 
 export default function Resources() {
   return <GameFrame title="Resources">{(view) => <Body view={view} />}</GameFrame>;
@@ -21,6 +22,7 @@ export default function Resources() {
 
 function Body({ view }: { view: GameView }) {
   const s = view.state;
+  const wide = useWide();
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b border-line px-2 py-1">
@@ -28,7 +30,14 @@ function Body({ view }: { view: GameView }) {
         {isSolo(s) && <span className="text-xs text-muted">Solo: ends after generation {lastSoloGeneration(s)}</span>}
       </div>
       <PhaseBar s={s} />
-      {s.phase === 'end' ? <Scores s={s} /> : <Players s={s} />}
+      {s.phase === 'end' ? (
+        <Scores s={s} />
+      ) : (
+        <div className="flex min-h-0 flex-1">
+          <Players s={s} />
+          {wide && <StrategySide s={s} />}
+        </div>
+      )}
     </div>
   );
 }
@@ -65,7 +74,10 @@ function PhaseBar({ s }: { s: GameState }) {
       step('prod', 'Production', () => act(-1, { t: 'production' }), true);
     } else {
       const n = nextActor(s);
-      text = `Next up (best guess): ${s.players[n].name}`;
+      if (n === s.config.me) {
+        text = 'Your turn (best guess)';
+        items.push(<TopIdea key="idea" s={s} p={n} className="max-w-[24rem]" />);
+      } else text = `Next up (best guess): ${s.players[n].name}`;
     }
   } else if (s.phase === 'final') {
     text = 'Last generation: plants into greeneries, then finish.';
@@ -95,7 +107,7 @@ function Players({ s }: { s: GameState }) {
   // Five columns are narrow on a phone: smaller symbols and numbers so all of them fit.
   const dense = s.players.length >= 5;
   return (
-    <div className="flex min-h-0 flex-1 gap-1 overflow-x-auto p-1">
+    <div className="flex min-h-0 min-w-0 flex-1 gap-1 overflow-x-auto p-1">
       {s.players.map((x, i) => {
         const tagCounts = TAG_ORDER.map((t) => [t, tags(s, i, t, true)] as const).filter(([, n]) => n > 0);
         return (

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
-import { Hexagon, Layers, SlidersHorizontal, Wallet } from 'lucide-react';
+import { Hexagon, Layers, Lightbulb, SlidersHorizontal, Wallet } from 'lucide-react';
 import { AppMark } from '../graphics/AppMark';
 import { CroswellLogo, CroswellMark } from '../graphics/Logo';
 import { APP_NAME } from '../config';
@@ -37,12 +37,14 @@ export function HomeLayout({ children }: { children: ReactNode }) {
   );
 }
 
-type RailItem = { to: string; label: string; icon: typeof Layers };
+type RailItem = { to: string; label: string; icon: typeof Layers; accent?: boolean };
 
-// The spec's screens: resources, the board and cards, plus Setup.
+// The spec's screens: resources, the board and cards, plus Setup and the strategizer (in red,
+// so it stands out).
 const RAIL: RailItem[] = [
   { to: '/setup', label: 'Setup', icon: SlidersHorizontal },
   { to: '/resources', label: 'Resources', icon: Wallet },
+  { to: '/strategy', label: 'Strategy', icon: Lightbulb, accent: true },
   { to: '/board', label: 'Board', icon: Hexagon },
   { to: '/cards', label: 'Cards', icon: Layers },
 ];
@@ -59,7 +61,7 @@ export function AppLayout({ title, actions, children, className }: { title: Reac
             <NavLink
               key={item.to}
               to={item.to}
-              className={({ isActive }) => cx('mx-1 flex flex-col items-center gap-0.5 rounded-xl px-1 py-2 transition', isActive ? 'bg-navy text-on-accent' : 'text-ink hover:bg-raised')}
+              className={({ isActive }) => cx('mx-1 flex flex-col items-center gap-0.5 rounded-xl px-1 py-2 transition', isActive ? (item.accent ? 'bg-accent text-on-accent' : 'bg-navy text-on-accent') : item.accent ? 'text-warn hover:bg-accent/10' : 'text-ink hover:bg-raised')}
             >
               <item.icon className="size-5" aria-hidden />
               <span className="font-display text-[0.6875rem] uppercase tracking-[0.05em]">{item.label}</span>

@@ -28,7 +28,9 @@ test('a game starts from the setup; an action is recorded, undone, and kept afte
   await pickCard(page, 'CrediCor');
   await page.getByRole('dialog').getByRole('button', { name: '2', exact: true }).click();
   expect(await stock(page, 'Player 2', 'megacredits')).toBe(57 - 6);
-  await expect(page.getByTestId('phase-bar')).toContainText('Next up');
+  // Player 1 is the phone's player and goes first: the bar says so and offers the top idea.
+  await expect(page.getByTestId('phase-bar')).toContainText('Your turn');
+  await expect(page.getByTestId('phase-bar').getByRole('link', { name: /^Top idea/ })).toBeVisible();
 
   // A standard project that places a tile: the map comes up with the legal spaces outlined.
   await openActions(page, 'Player 1');
@@ -82,7 +84,7 @@ test('the app asks when it needs a choice; Back undoes an answer and Cancel drop
   await expect(page.getByTestId('globals')).toContainText('1/9');
 });
 
-test('production, then research with your cards named', async ({ page }) => {
+test('production, then research: name your cards, come back, record everyone', async ({ page }) => {
   await seed(page, config(['Ann', 'Ben']), [...twoCorps, { t: 'pass', p: 0 }, { t: 'pass', p: 1 }]);
   await page.goto('/resources');
   await page.getByTestId('phase-bar').getByRole('button', { name: 'Production' }).click();
@@ -92,13 +94,18 @@ test('production, then research with your cards named', async ({ page }) => {
   await expect(page.getByTestId('phase-bar')).toContainText('Generation 2: research');
 
   await page.getByRole('button', { name: 'Cards bought' }).click();
-  await page.getByRole('button', { name: 'Ann: cards bought: more' }).click();
-  await page.getByRole('button', { name: 'Ann: cards bought: more' }).click();
-  await page.getByRole('button', { name: 'Ben: cards bought: more' }).click();
+  // Naming first: two cards named set Ann's count to 2, and the window stays open.
   await page.getByRole('button', { name: 'Name your cards' }).click();
   await pickCard(page, 'Lichen');
   await pickCard(page, 'Birds');
-  await page.getByRole('button', { name: /^Record/ }).click();
+  await page.getByRole('button', { name: /^Done/ }).click();
+  const research = page.getByRole('dialog', { name: 'Research phase' });
+  await expect(research).toContainText('Lichen, Birds');
+  await expect(research.getByRole('button', { name: 'Named 2' })).toBeVisible();
+  // Then Ben's count, then one Record for everyone.
+  await page.getByRole('button', { name: 'Ben: cards bought: more' }).click();
+  await research.getByRole('button', { name: 'Record', exact: true }).click();
+  await expect(research).toHaveCount(0);
   expect(await stock(page, 'Ann', 'megacredits')).toBe(50);
   await expect(column(page, 'Ann')).toContainText('2 in hand (2 named)');
   await expect(column(page, 'Ben')).toContainText('1 in hand');
@@ -138,11 +145,12 @@ test('the last generation ends in a score table', async ({ page }) => {
   await expect(table.getByRole('row').last()).toContainText('20');
 });
 
-test('the strategizer reads the win con and ranks moves', async ({ page }) => {
+test('the Strategy screen reads the win con and ranks moves', async ({ page }) => {
   await seed(page, config(['Ann', 'Ben']), twoCorps);
   await page.goto('/resources');
-  await page.getByRole('button', { name: 'Strategizer' }).click();
-  const panel = page.getByRole('dialog', { name: 'Strategizer' });
+  await page.getByRole('navigation', { name: 'Screens' }).getByRole('link', { name: 'Strategy' }).click();
+  await page.waitForURL('**/strategy');
+  const panel = page.getByRole('main');
   await expect(panel.getByRole('region', { name: 'Win con' }).getByRole('listitem').first()).toContainText('Plants and greeneries');
   await expect(panel.getByRole('region', { name: 'Suggested moves' }).getByRole('listitem').first()).toBeVisible();
   await expect(panel).toContainText('Name the cards in your hand');
@@ -180,7 +188,7 @@ const bigActions = [
   ...preludes.flatMap((pair, p) => pair.map((card) => ({ t: 'prelude', p, card }))),
 ];
 
-for (const path of ['/resources', '/board', '/cards?tab=hand', '/cards?tab=play&player=2']) {
+for (const path of ['/resources', '/strategy', '/board', '/cards?tab=hand', '/cards?tab=play&player=2']) {
   test(`${path} fits with five players and every expansion, without errors`, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e)));
@@ -192,9 +200,9 @@ for (const path of ['/resources', '/board', '/cards?tab=hand', '/cards?tab=play&
       await expect(page.getByTestId('player-column')).toHaveCount(5);
       await expect(column(page, 'Eve')).toContainText('ThorGate');
       await expect(column(page, 'Eve')).toBeInViewport({ ratio: 1 });
-      // Setup actions are not turns: the first player starts.
-      await expect(page.getByTestId('phase-bar')).toContainText('Next up (best guess): Ann');
-      for (const panel of ['Action', 'Strategizer', 'Log']) {
+      // Setup actions are not turns: the first player (Ann, the phone's player) starts.
+      await expect(page.getByTestId('phase-bar')).toContainText('Your turn');
+      for (const panel of ['Action', 'Log']) {
         await page.getByRole('button', { name: panel, exact: panel !== 'Action' }).first().click();
         await expect(page.getByRole('dialog')).toBeVisible();
         await noOverflow(page);

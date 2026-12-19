@@ -5,7 +5,7 @@ import type { GameState } from '../game/types';
 // Which panel is open on the game screens. Kept outside the screens so a panel stays open
 // when the user switches screens.
 
-export type Panel = null | { kind: 'act'; player: number } | { kind: 'research' } | { kind: 'strategy' } | { kind: 'log' };
+export type Panel = null | { kind: 'act'; player: number } | { kind: 'research' } | { kind: 'log' };
 
 let panel: Panel = null;
 const listeners = new Set<() => void>();

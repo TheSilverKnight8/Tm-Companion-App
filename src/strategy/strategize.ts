@@ -2,7 +2,7 @@ import type { Behavior, CardData, Countable } from '../cards/types';
 import { count } from '../game/behavior';
 import { HANDLERS } from '../game/cards';
 import { colonyActive, colonyData, tradeCost } from '../game/colonies';
-import { displayName, maybeCard } from '../game/data';
+import { baseName, displayName, maybeCard } from '../game/data';
 import { lastSoloGeneration, MAX_AWARDS, MAX_MILESTONES, MILESTONE_COST, spCost } from '../game/engine';
 import { active, cardVp, costOf, has, isSolo, limits, pl, steelValue, titaniumValue, unmet } from '../game/rules';
 import { awardCost, awardScore, awardsInPlay, milestoneMet, milestonesInPlay } from '../game/scoring';
@@ -309,7 +309,7 @@ export function suggest(s: GameState, p: Who) {
   for (const name of active(s, p)) {
     if (x.used.includes(name)) continue;
     const c = maybeCard(name);
-    if (!c?.action && !HANDLERS[name]?.action) continue;
+    if (!c?.action && !HANDLERS[baseName(name)]?.action) continue;
     const e = c?.action ? behaviorWorth(s, p, c.action, name, w) : { value: 3, parts: ['custom action'] };
     if (e.value <= 0 && c?.action) continue;
     moves.push({ title: `Use ${displayName(name)}`, why: e.parts.join(', ') || 'card action', value: e.value + 1, act: { t: 'cardAction', card: name }, rough: !c?.action });

@@ -168,7 +168,8 @@ export type ActionKind =
   | { t: 'draw'; count: number }
   | { t: 'discard'; count: number }
   | { t: 'adjust'; changes: Adjustment }
-  | { t: 'production' }
+  /** Saved before game version 2: all energy turned into heat, with no Supercapacitors question. */
+  | { t: 'production'; allEnergyToHeat?: boolean }
   | { t: 'finish' }
   | { t: 'begin' }
   | { t: 'soloSetup' }

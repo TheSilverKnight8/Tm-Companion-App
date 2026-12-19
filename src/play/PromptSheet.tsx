@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Undo2 } from 'lucide-react';
 import { Button, cx } from '../components/ui';
-import { displayName, GLOBAL_EVENTS, maybeCard, PARTIES } from '../game/data';
+import { baseName, displayName, GLOBAL_EVENTS, maybeCard, PARTIES } from '../game/data';
 import { nameOf, RES_NAMES } from '../game/rules';
 import { answer, cancelPending, undo, type GameView } from '../game/store';
 import type { Answer, Payment, Prompt } from '../game/types';
@@ -102,11 +102,12 @@ function Body({ prompt, view, colors }: { prompt: Prompt; view: GameView; colors
       const me = s.players[s.config.me];
       const pool: Pool = prompt.pool ?? 'all';
       // Cards in hand are listed first only when the question is about the hand.
-      const known = pool === 'played' ? s.players.flatMap((x) => x.tableau) : pool === 'hand' ? me.hand : [];
+      const known = pool === 'played' ? [...new Set(s.players.flatMap((x) => x.tableau.map(baseName)))] : pool === 'hand' ? me.hand : [];
       return (
         <CardPicker
           title={prompt.exact ? `Name ${prompt.count}` : `Name up to ${prompt.count}`}
           pool={pool}
+          modules={s.config.modules}
           hand={known}
           filter={prompt.filter}
           max={prompt.count}

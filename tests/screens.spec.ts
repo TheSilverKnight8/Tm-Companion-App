@@ -18,13 +18,16 @@ for (const path of ['/', '/setup', '/cards', '/cards?card=Pristar', '/about']) {
 test('the rail holds the spec\'s screens', async ({ page }) => {
   await page.goto('/cards');
   const nav = page.getByRole('navigation', { name: 'Screens' });
-  for (const name of ['Setup', 'Resources', 'Board', 'Cards']) await expect(nav.getByRole('link', { name })).toBeVisible();
+  for (const name of ['Setup', 'Resources', 'Strategy', 'Board', 'Cards']) await expect(nav.getByRole('link', { name })).toBeInViewport();
+  await noOverflow(page);
 });
 
 test('the game screens point to Setup when no game is in progress', async ({ page }) => {
-  await page.goto('/resources');
-  await expect(page.getByText('No game in progress')).toBeVisible();
-  await noOverflow(page);
+  for (const path of ['/resources', '/strategy']) {
+    await page.goto(path);
+    await expect(page.getByText('No game in progress')).toBeVisible();
+    await noOverflow(page);
+  }
 });
 
 test('the About screen links the source and credits the card data', async ({ page }) => {

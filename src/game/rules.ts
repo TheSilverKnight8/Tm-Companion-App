@@ -1,7 +1,7 @@
 import type { CardData, Requirement } from '../cards/types';
 import { HANDLERS, type Handler } from './cards/registry';
 import type { Ctx } from './ctx';
-import { card, displayName, mapOf, maybeCard, OFF_MARS_NAMES, type Space } from './data';
+import { baseName, card, displayName, mapOf, maybeCard, OFF_MARS_NAMES, type Space } from './data';
 import { NEUTRAL, type Amounts, type GameState, type Param, type PayMeans, type Payment, type PlayerState, type Res, type Tile, type Who } from './types';
 
 // The rules the cards build on: resources, production, TR, global parameters, tiles, card
@@ -103,7 +103,7 @@ export function eachHandler(ctx: Ctx, hook: keyof Handler, fn: (owner: Who, name
   if (ctx.solar) return;
   ctx.s.players.forEach((_, owner) => {
     for (const name of [...active(ctx.s, owner)]) {
-      const h = HANDLERS[name];
+      const h = HANDLERS[baseName(name)];
       if (h?.[hook]) fn(owner, name, h);
     }
   });
@@ -696,7 +696,7 @@ export function costOf(s: GameState, p: Who, c: CardData): number {
         cost -= d.per === 'card' ? (k > 0 ? d.amount : 0) : d.amount * k;
       }
     }
-    const h = HANDLERS[name];
+    const h = HANDLERS[baseName(name)];
     if (h?.discount) cost -= h.discount(s, p, c);
   }
   cost -= x.mods.nextCardDiscount;
@@ -760,9 +760,9 @@ export function spendHeat(ctx: Ctx, p: Who, n: number) {
 
 export function cardVp(s: GameState, p: Who, name: string): number {
   const c = maybeCard(name);
-  if (!c || c.vp === undefined) return HANDLERS[name]?.vp?.(s, p) ?? 0;
+  if (!c || c.vp === undefined) return HANDLERS[baseName(name)]?.vp?.(s, p) ?? 0;
   if (typeof c.vp === 'number') return c.vp;
-  if (c.vp === 'special') return HANDLERS[name]?.vp?.(s, p) ?? 0;
+  if (c.vp === 'special') return HANDLERS[baseName(name)]?.vp?.(s, p) ?? 0;
   const v = c.vp as { resourcesHere?: unknown; tag?: string; per?: number; each?: number; cities?: object; colonies?: object; oceans?: object; nextToThis?: object };
   let n = 0;
   if (v.nextToThis) {
